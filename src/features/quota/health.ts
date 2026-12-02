@@ -52,6 +52,9 @@ function remainingLimits(provider: QuotaProviderType, quota: Record<string, unkn
           : null
       );
       break;
+    case 'copilot':
+      values = isRecord(quota.data) ? [quota.data.percentRemaining] : [];
+      break;
     case 'meta':
       values = records(isRecord(quota.data) ? quota.data.windows : undefined).map((window) =>
         remainingFromUsed(window.usedPercent)

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Collapsible } from '@/components/ui/Collapsible';
+import { multiProtocolConflictMessage } from '../../multiProtocolBundle';
 import { Select } from '@/components/ui/Select';
 import {
   IconChevronDown,
@@ -36,28 +36,33 @@ import type {
 } from '../../types';
 import { ModelDiscoveryPanel } from './ModelDiscoveryPanel';
 import { ModelEntriesEditor } from './ModelEntriesEditor';
+import { FormDisclosure, FormSection } from './FormSection';
 import { useModelDiscovery, type UseModelDiscoveryResult } from './useModelDiscovery';
 import styles from './sharedForm.module.scss';
 import { readRuntimePolicy, validateRuntimePolicy } from '../../runtimePolicy';
 import { readModelOptions, validateModelOptions } from '../../modelOptions';
 import type { ModelAlias } from '@/types';
+import { FieldLabel } from '@/components/ui/FieldLabel';
 import { RuntimePolicyEditor } from './RuntimePolicyEditor';
 import { ProviderBehaviorEditor } from './ProviderBehaviorEditor';
 import { pickProviderBehavior } from '../../providerBehavior';
 
+const NO_CONFLICTS: ProviderProtocol[] = [];
+
 interface MultiProtocolProviderFormProps {
+  ambiguousProtocols?: ProviderProtocol[];
   brand?: MultiProtocolProviderBrand;
   resource: ProviderResource | null;
   mode: 'create' | 'edit';
   mutating: boolean;
   formId: string;
+  variant?: 'quickStart';
   onSubmit: (input: ProviderEntryFormInput) => Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
 }
 
 interface MultiProtocolModelSectionProps {
   label: string;
-  description: string;
   protocol: ProviderProtocol;
   models: ModelEntryInput[];
   discovery: UseModelDiscoveryResult;
@@ -98,9 +103,7 @@ const emptyMultiProtocolKeyEntry = (
   models: [emptyModel()],
 });
 
-const emptyMultiProtocolForm = (
-  definition: MultiProtocolProviderDefinition
-): ProviderEntryFormInput => ({
+const emptyMultiProtocolForm = (definition: MultiProtocolProviderDefinition): ProviderEntryFormInput => ({
   apiKey: '',
   name: '',
   baseUrl: '',
@@ -203,7 +206,6 @@ const multiProtocolKeyEntriesFromRaw = (
 
 function MultiProtocolModelSection({
   label,
-  description,
   protocol,
   models,
   discovery,
@@ -230,9 +232,8 @@ function MultiProtocolModelSection({
   };
 
   return (
-    <Collapsible label={label}>
+    <FormDisclosure label={label} count={existingModelNames.size || undefined}>
       <div className={styles.entriesList}>
-        <p className={styles.sectionDesc}>{description}</p>
         <div className={styles.entriesToolbar}>
           <button
             type="button"
@@ -240,7 +241,7 @@ function MultiProtocolModelSection({
             onClick={openDiscovery}
             disabled={mutating}
           >
-            <IconDownload size={14} />
+            <IconDownload size={13} />
             <span>{t('providersPage.discovery.openButton')}</span>
           </button>
         </div>
@@ -277,7 +278,7 @@ function MultiProtocolModelSection({
           onRemove={(modelIndex) => onChange(removeModelAt(modelsList, modelIndex))}
         />
       </div>
-    </Collapsible>
+    </FormDisclosure>
   );
 }
 
@@ -339,6 +340,11 @@ function MultiProtocolKeyEntryCard({
     onChange({ ...entry, ...patch });
   };
 
+  const toggleLabel = expanded ? t('common.collapse') : t('common.expand');
+  const apiKeyToggleLabel = showApiKey
+    ? t('providersPage.form.hideApiKey')
+    : t('providersPage.form.showApiKey');
+
   return (
     <div className={styles.entryCard}>
       <div className={styles.entryCardHeader}>
@@ -362,14 +368,13 @@ function MultiProtocolKeyEntryCard({
             type="button"
             className={styles.entryCardIconBtn}
             onClick={() => setExpanded((value) => !value)}
-            title={expanded ? t('common.collapse') : t('common.expand')}
-            aria-label={expanded ? t('common.collapse') : t('common.expand')}
+            title={toggleLabel}
+            aria-label={toggleLabel}
+            aria-expanded={expanded}
           >
             <IconChevronDown
-              className={[styles.entryCardChevron, expanded ? styles.entryCardChevronOpen : '']
-                .filter(Boolean)
-                .join(' ')}
-              size={14}
+              className={`${styles.entryCardChevron} ${expanded ? styles.entryCardChevronOpen : ''}`}
+              size={15}
             />
           </button>
           <button
@@ -380,229 +385,241 @@ function MultiProtocolKeyEntryCard({
             title={t('providersPage.multiProtocol.removeGroupedKey')}
             aria-label={t('providersPage.multiProtocol.removeGroupedKey')}
           >
-            <IconX size={12} />
+            <IconX size={14} />
           </button>
         </div>
       </div>
 
       {expanded ? (
-        <div className={styles.entryCardBody}>
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor={`${formId}-group-${index}-protocol`}>
-              {t('providersPage.multiProtocol.protocol')}
-            </label>
-            <Select
-              id={`${formId}-group-${index}-protocol`}
-              value={entry.protocol}
-              options={protocolOptions}
-              onChange={(value) =>
-                updateEntry({ protocol: value as ProviderProtocol, models: [emptyModel()] })
-              }
-              disabled={mutating}
-              ariaLabel={t('providersPage.multiProtocol.protocol')}
-            />
-            <span className={styles.labelHint}>
-              {t('providersPage.multiProtocol.protocolHint')}
-            </span>
-          </div>
-
-          {definition.baseUrlOptions.length > 1 ? (
+        <div className={`${styles.entryCardBody} ${styles.entryCardBodyRoomy}`}>
+          <FormSection title={t('providersPage.form.sections.connection')}>
             <div className={styles.field}>
-              <span className={styles.label}>
-                {t('providersPage.multiProtocol.urlMode', { provider: definition.displayName })}
-              </span>
-              <div className={styles.multiProtocolUrlOptions} role="radiogroup">
-                {definition.baseUrlOptions.map((option) => {
-                  const checked = definition.resolveBaseUrl(entry.baseUrl) === option.baseUrl;
-                  const className = [
-                    styles.multiProtocolUrlOption,
-                    checked ? styles.multiProtocolUrlOptionActive : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' ');
-                  return (
-                    <label key={option.id} className={className}>
-                      <input
-                        type="radio"
-                        name={`${formId}-group-${index}-base-url`}
-                        value={option.baseUrl}
-                        checked={checked}
-                        onChange={() => updateEntry({ baseUrl: option.baseUrl })}
-                        disabled={mutating}
-                      />
-                      <span className={styles.multiProtocolUrlOptionText}>
-                        <span>{t(`providersPage.multiProtocol.urlOptions.${option.id}`)}</span>
-                        <small>{option.baseUrl}</small>
-                        {option.descriptionKey ? (
-                          <small className={styles.multiProtocolUrlOptionDescription}>
-                            {t(
-                              `providersPage.multiProtocol.urlOptionDescriptions.${option.descriptionKey}`
-                            )}
-                          </small>
-                        ) : null}
-                      </span>
-                    </label>
-                  );
-                })}
+              <label className={styles.label} htmlFor={`${formId}-group-${index}-protocol`}>
+                {t('providersPage.multiProtocol.protocol')}
+              </label>
+              <Select
+                id={`${formId}-group-${index}-protocol`}
+                value={entry.protocol}
+                options={protocolOptions}
+                onChange={(value) =>
+                  updateEntry({ protocol: value as ProviderProtocol, models: [emptyModel()] })
+                }
+                disabled={mutating}
+                ariaLabel={t('providersPage.multiProtocol.protocol')}
+              />
+            </div>
+
+            {definition.baseUrlOptions.length > 1 ? (
+              <div className={styles.field}>
+                <FieldLabel
+                  className={styles.labelLine}
+                  labelClassName={styles.label}
+                  id={`${formId}-group-${index}-base-url-label`}
+                  label={t('providersPage.multiProtocol.urlMode', { provider: definition.displayName })}
+                  hint={t('providersPage.multiProtocol.urlHint')}
+                  hintId={`${formId}-group-${index}-base-url-hint`}
+                />
+                <div
+                  className={styles.multiProtocolUrlOptions}
+                  role="radiogroup"
+                  aria-labelledby={`${formId}-group-${index}-base-url-label`}
+                  aria-describedby={`${formId}-group-${index}-base-url-hint`}
+                >
+                  {definition.baseUrlOptions.map((option) => {
+                    const checked = definition.resolveBaseUrl(entry.baseUrl) === option.baseUrl;
+                    return (
+                      <label
+                        key={option.id}
+                        className={`${styles.multiProtocolUrlOption} ${
+                          checked ? styles.multiProtocolUrlOptionActive : ''
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name={`${formId}-group-${index}-base-url`}
+                          value={option.baseUrl}
+                          checked={checked}
+                          onChange={() => updateEntry({ baseUrl: option.baseUrl })}
+                          disabled={mutating}
+                        />
+                        <span className={styles.multiProtocolUrlOptionText}>
+                          <span>{t(`providersPage.multiProtocol.urlOptions.${option.id}`)}</span>
+                          <small>{option.baseUrl}</small>
+                          {option.descriptionKey ? (
+                            <small className={styles.multiProtocolUrlOptionDescription}>
+                              {t(
+                                `providersPage.multiProtocol.urlOptionDescriptions.${option.descriptionKey}`
+                              )}
+                            </small>
+                          ) : null}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
               </div>
-              <span className={styles.labelHint}>{t('providersPage.multiProtocol.urlHint')}</span>
+            ) : null}
+
+            <div className={styles.providerProtocolCard}>
+              <span className={styles.providerProtocolName}>
+                {t('providersPage.multiProtocol.protocolEndpoint')}
+              </span>
+              <span className={styles.providerProtocolUrl}>{endpointUrl}</span>
             </div>
-          ) : null}
 
-          <div className={styles.providerProtocolCard}>
-            <span className={styles.providerProtocolName}>
-              {t('providersPage.multiProtocol.protocolEndpoint')}
-            </span>
-            <span className={styles.providerProtocolUrl}>{endpointUrl}</span>
-          </div>
-
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor={`${formId}-group-${index}-api-key`}>
-              {t('providersPage.form.apiKey')}
-            </label>
-            <div className={styles.passwordField}>
-              <input
-                id={`${formId}-group-${index}-api-key`}
-                className={styles.passwordInput}
-                type={showApiKey ? 'text' : 'password'}
-                value={entry.apiKey}
-                onChange={(event) => updateEntry({ apiKey: event.target.value })}
-                autoComplete="new-password"
-                data-1p-ignore="true"
-                data-lpignore="true"
-                data-bwignore="true"
-                placeholder={
-                  mode === 'edit'
-                    ? t('providersPage.form.apiKeyEditPlaceholder')
-                    : t('providersPage.form.apiKeyCreatePlaceholder')
-                }
-                disabled={mutating}
-              />
-              <button
-                type="button"
-                className={styles.passwordToggle}
-                onClick={() => setShowApiKey((value) => !value)}
-                disabled={mutating}
-                aria-label={
-                  showApiKey
-                    ? t('providersPage.form.hideApiKey')
-                    : t('providersPage.form.showApiKey')
-                }
-                title={
-                  showApiKey
-                    ? t('providersPage.form.hideApiKey')
-                    : t('providersPage.form.showApiKey')
-                }
-              >
-                {showApiKey ? <IconEyeOff size={16} /> : <IconEye size={16} />}
-              </button>
-            </div>
-            <span className={styles.labelHint}>{t('providersPage.multiProtocol.apiKeyHint')}</span>
-          </div>
-
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor={`${formId}-group-${index}-proxy`}>
-              {t('providersPage.form.proxyUrl')}
-            </label>
-            <input
-              id={`${formId}-group-${index}-proxy`}
-              className={styles.input}
-              value={entry.proxyUrl}
-              onChange={(event) => updateEntry({ proxyUrl: event.target.value })}
-              placeholder="http://127.0.0.1:7890"
-              disabled={mutating}
-            />
-          </div>
-
-          <div className={styles.fieldRow}>
             <div className={styles.field}>
-              <label className={styles.label} htmlFor={`${formId}-group-${index}-prefix`}>
-                {t('providersPage.form.prefix')}
+              <FieldLabel
+                className={styles.labelLine}
+                labelClassName={styles.label}
+                htmlFor={`${formId}-group-${index}-api-key`}
+                label={t('providersPage.form.apiKey')}
+                hint={t('providersPage.multiProtocol.apiKeyHint')}
+                hintId={`${formId}-group-${index}-api-key-hint`}
+              />
+              <div className={styles.passwordField}>
+                <input
+                  id={`${formId}-group-${index}-api-key`}
+                  aria-describedby={`${formId}-group-${index}-api-key-hint`}
+                  className={`${styles.input} ${styles.passwordInput}`}
+                  type={showApiKey ? 'text' : 'password'}
+                  value={entry.apiKey}
+                  onChange={(event) => updateEntry({ apiKey: event.target.value })}
+                  autoComplete="new-password"
+                  data-1p-ignore="true"
+                  data-lpignore="true"
+                  data-bwignore="true"
+                  placeholder={
+                    mode === 'edit'
+                      ? t('providersPage.form.apiKeyEditPlaceholder')
+                      : t('providersPage.form.apiKeyCreatePlaceholder')
+                  }
+                  disabled={mutating}
+                />
+                <button
+                  type="button"
+                  className={styles.passwordToggle}
+                  onClick={() => setShowApiKey((value) => !value)}
+                  disabled={mutating}
+                  aria-label={apiKeyToggleLabel}
+                  title={apiKeyToggleLabel}
+                >
+                  {showApiKey ? <IconEyeOff size={15} /> : <IconEye size={15} />}
+                </button>
+              </div>
+            </div>
+
+
+            <div className={styles.field}>
+              <label className={styles.label} htmlFor={`${formId}-group-${index}-proxy`}>
+                {t('providersPage.form.proxyUrl')}
               </label>
               <input
-                id={`${formId}-group-${index}-prefix`}
+                id={`${formId}-group-${index}-proxy`}
                 className={styles.input}
-                value={entry.prefix}
-                onChange={(event) => updateEntry({ prefix: event.target.value })}
+                value={entry.proxyUrl}
+                onChange={(event) => updateEntry({ proxyUrl: event.target.value })}
+                placeholder="http://127.0.0.1:7890"
                 disabled={mutating}
               />
             </div>
+          </FormSection>
+
+          <FormSection title={t('providersPage.form.sections.routing')}>
+            <div className={styles.fieldRow}>
+              <div className={styles.field}>
+                <label className={styles.label} htmlFor={`${formId}-group-${index}-prefix`}>
+                  {t('providersPage.form.prefix')}
+                </label>
+                <input
+                  id={`${formId}-group-${index}-prefix`}
+                  className={styles.input}
+                  value={entry.prefix}
+                  onChange={(event) => updateEntry({ prefix: event.target.value })}
+                  disabled={mutating}
+                />
+              </div>
+              <div className={styles.field}>
+                <label className={styles.label} htmlFor={`${formId}-group-${index}-priority`}>
+                  {t('providersPage.form.priority')}
+                </label>
+                <input
+                  id={`${formId}-group-${index}-priority`}
+                  type="number"
+                  className={styles.input}
+                  value={entry.priority ?? ''}
+                  onChange={(event) =>
+                    updateEntry({
+                      priority: event.target.value === '' ? undefined : Number(event.target.value),
+                    })
+                  }
+                  disabled={mutating}
+                />
+              </div>
+            </div>
+
             <div className={styles.field}>
-              <label className={styles.label} htmlFor={`${formId}-group-${index}-priority`}>
-                {t('providersPage.form.priority')}
-              </label>
+              <FieldLabel
+                className={styles.labelLine}
+                labelClassName={styles.label}
+                htmlFor={`${formId}-group-${index}-weight`}
+                label={t('providersPage.form.weight')}
+                hint={t('providersPage.form.weightHint')}
+                hintId={`${formId}-group-${index}-weight-hint`}
+              />
               <input
-                id={`${formId}-group-${index}-priority`}
+                id={`${formId}-group-${index}-weight`}
+                aria-describedby={`${formId}-group-${index}-weight-hint`}
                 type="number"
+                step="1"
+                max={MAX_CREDENTIAL_WEIGHT}
                 className={styles.input}
-                value={entry.priority ?? ''}
+                value={entry.weight ?? ''}
+                placeholder="1"
                 onChange={(event) =>
                   updateEntry({
-                    priority: event.target.value === '' ? undefined : Number(event.target.value),
+                    weight: event.target.value === '' ? undefined : Number(event.target.value),
                   })
                 }
                 disabled={mutating}
               />
             </div>
-          </div>
 
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor={`${formId}-group-${index}-weight`}>
-              {t('providersPage.form.weight')}
+            <label className={styles.checkboxRow}>
+              <input
+                type="checkbox"
+                role="switch"
+                className={styles.checkboxBox}
+                checked={entry.disabled}
+                disabled={mutating}
+                onChange={(event) => updateEntry({ disabled: event.target.checked })}
+              />
+              <span className={styles.checkboxText}>{t('providersPage.form.disabled')}</span>
             </label>
-            <input
-              id={`${formId}-group-${index}-weight`}
-              type="number"
-              step="1"
-              max={MAX_CREDENTIAL_WEIGHT}
-              className={styles.input}
-              value={entry.weight ?? ''}
-              placeholder="1"
-              onChange={(event) =>
-                updateEntry({
-                  weight: event.target.value === '' ? undefined : Number(event.target.value),
-                })
-              }
-              disabled={mutating}
-            />
-            <span className={styles.labelHint}>{t('providersPage.form.weightHint')}</span>
-          </div>
+          </FormSection>
 
-          <label className={styles.checkboxRow}>
-            <input
-              type="checkbox"
-              className={styles.checkboxBox}
-              checked={entry.disabled}
-              disabled={mutating}
-              onChange={(event) => updateEntry({ disabled: event.target.checked })}
-            />
-            <span className={styles.checkboxText}>
-              <span>{t('providersPage.form.disabled')}</span>
-              <small>{t('providersPage.form.disabledHint')}</small>
-            </span>
-          </label>
-
-          <ProviderBehaviorEditor
-            brand={entry.protocol === 'openai' ? 'openaiCompatibility' : entry.protocol}
-            value={entry}
-            onChange={updateEntry}
-            disabled={mutating}
-          />
-          <RuntimePolicyEditor
-            value={entry.runtimePolicy ?? readRuntimePolicy()}
-            onChange={(runtimePolicy) => updateEntry({ runtimePolicy })}
-            disabled={mutating}
-          />
-
-          <MultiProtocolModelSection
-            label={t(`providersPage.multiProtocol.protocolModels.${modelKey}`)}
-            description={t(`providersPage.multiProtocol.protocolModelHints.${modelKey}`)}
-            protocol={entry.protocol}
-            models={entry.models}
-            discovery={discovery}
-            mutating={mutating}
-            onChange={(models) => updateEntry({ models })}
-          />
+          <FormSection title={t('providersPage.form.sections.advanced')}>
+            <div className={styles.disclosureGroup}>
+              <MultiProtocolModelSection
+                label={t(`providersPage.multiProtocol.protocolModels.${modelKey}`)}
+                protocol={entry.protocol}
+                models={entry.models}
+                discovery={discovery}
+                mutating={mutating}
+                onChange={(models) => updateEntry({ models })}
+              />
+              <ProviderBehaviorEditor
+                brand={entry.protocol === 'openai' ? 'openaiCompatibility' : entry.protocol}
+                value={entry}
+                onChange={updateEntry}
+                disabled={mutating}
+              />
+              <RuntimePolicyEditor
+                value={entry.runtimePolicy ?? readRuntimePolicy()}
+                onChange={(runtimePolicy) => updateEntry({ runtimePolicy })}
+                disabled={mutating}
+              />
+            </div>
+          </FormSection>
         </div>
       ) : null}
     </div>
@@ -624,15 +641,32 @@ const buildInitialForm = (
 
 export function MultiProtocolProviderForm({
   brand = 'kimi',
+  ambiguousProtocols = NO_CONFLICTS,
   resource,
   mode,
   mutating,
   formId,
+  variant,
   onSubmit,
   onDirtyChange,
 }: MultiProtocolProviderFormProps) {
   const { t } = useTranslation();
-  const definition = useMemo(() => getMultiProtocolProviderDefinition(brand), [brand]);
+  const definition = useMemo(() => {
+    const base = getMultiProtocolProviderDefinition(brand);
+    const protocols = base.protocols.filter(
+      (protocol) => !ambiguousProtocols.includes(protocol)
+    );
+    return {
+      ...base,
+      protocols,
+      defaultProtocol: protocols.includes(base.defaultProtocol)
+        ? base.defaultProtocol
+        : (protocols[0] ?? base.defaultProtocol),
+    };
+  }, [ambiguousProtocols, brand]);
+  const conflictWarning = ambiguousProtocols.length
+    ? multiProtocolConflictMessage(t, ambiguousProtocols)
+    : null;
   const [form, setForm] = useState<ProviderEntryFormInput>(() =>
     buildInitialForm(definition, resource, mode)
   );
@@ -681,6 +715,8 @@ export function MultiProtocolProviderForm({
   };
 
   const validateEntries = (): string | null => {
+    if (entries.some(({ protocol }) => ambiguousProtocols.includes(protocol)))
+      return conflictWarning;
     for (const entry of entries) {
       const modelError = validateModelOptions(entry.models);
       if (modelError) return t(modelError);
@@ -733,52 +769,65 @@ export function MultiProtocolProviderForm({
     }
   };
 
+  const formClassName = [styles.form, variant === 'quickStart' ? styles.quickStartForm : '']
+    .filter(Boolean)
+    .join(' ');
   const aggregationConflict =
     mode === 'edit'
       ? getMultiProtocolAggregationConflict(getMultiProtocolRaw(resource, definition.brand))
       : null;
 
-  if (aggregationConflict) {
+  if (aggregationConflict || !definition.protocols.length) {
     return (
-      <form id={formId} className={styles.form} onSubmit={(event) => event.preventDefault()}>
-        <div className={styles.errorBox}>
-          {t('providersPage.multiProtocol.aggregationConflict')}
+      <form id={formId} className={formClassName} onSubmit={(event) => event.preventDefault()}>
+        <div className={styles.errorBox} role="alert">
+          {aggregationConflict ? t('providersPage.multiProtocol.aggregationConflict') : conflictWarning}
         </div>
       </form>
     );
   }
 
   return (
-    <form id={formId} className={styles.form} onSubmit={handleSubmit} noValidate>
-      <div className={styles.section}>
-        <h3 className={styles.sectionTitle}>{t('providersPage.multiProtocol.groupedKeysTitle')}</h3>
-        {entries.map((entry, index) => (
-          <MultiProtocolKeyEntryCard
-            key={`${entry.protocol}-${index}`}
-            entry={entry}
-            index={index}
-            formId={formId}
-            mode={mode}
-            definition={definition}
-            usedProtocols={usedProtocols}
-            canRemove={mode === 'edit' || entries.length > 1}
-            mutating={mutating}
-            onChange={(nextEntry) => updateEntry(index, nextEntry)}
-            onRemove={() => removeEntry(index)}
-          />
-        ))}
-        <button
-          type="button"
-          className={styles.addBtn}
-          disabled={mutating || !missingProtocols.length}
-          onClick={addEntry}
-        >
-          <IconPlus size={12} />
-          <span>{t('providersPage.multiProtocol.addGroupedKey')}</span>
-        </button>
-      </div>
+    <form id={formId} className={formClassName} onSubmit={handleSubmit} noValidate>
+      {conflictWarning && (
+        <div className={styles.errorBox} role="note">
+          {conflictWarning}
+        </div>
+      )}
+      <FormSection title={t('providersPage.multiProtocol.groupedKeysTitle')}>
+        <div className={styles.entriesList}>
+          {entries.map((entry, index) => (
+            <MultiProtocolKeyEntryCard
+              key={`${entry.protocol}-${index}`}
+              entry={entry}
+              index={index}
+              formId={formId}
+              mode={mode}
+              definition={definition}
+              usedProtocols={usedProtocols}
+              canRemove={mode === 'edit' || entries.length > 1}
+              mutating={mutating}
+              onChange={(nextEntry) => updateEntry(index, nextEntry)}
+              onRemove={() => removeEntry(index)}
+            />
+          ))}
+          <button
+            type="button"
+            className={styles.addBtn}
+            disabled={mutating || !missingProtocols.length}
+            onClick={addEntry}
+          >
+            <IconPlus size={13} />
+            <span>{t('providersPage.multiProtocol.addGroupedKey')}</span>
+          </button>
+        </div>
+      </FormSection>
 
-      {error ? <div className={styles.errorBox}>{error}</div> : null}
+      {error ? (
+        <div className={styles.errorBox} role="alert">
+          {error}
+        </div>
+      ) : null}
     </form>
   );
 }

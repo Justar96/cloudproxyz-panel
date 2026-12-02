@@ -1,5 +1,17 @@
 /**
  * 主题样式
+ *
+ * 配色方向：普鲁士蓝（Prussian Blue）。
+ * - 浅色：骨白羊皮纸 + 普鲁士蓝墨水；纯白主题保持纯白表面，只共享强调色与语义色。
+ * - 深色：墨色底 + 深普鲁士蓝填充；文字/描边用提亮一档的普鲁士蓝，保证可读。
+ * - 强调色只用于「主操作」与「你在这里」（主按钮、选中、焦点、链接），不做装饰。
+ *
+ * 强调色分两种用途：
+ * - --primary-color：描边、焦点环、链接文字、选中态着色（深色下提亮）。
+ * - --primary-solid：大面积填充（主按钮、开关、勾选框），配 --primary-contrast 文字。
+ *
+ * 不随方案变化的「特别颜色」：提供商类型徽标（utils/quota/constants.ts）、额度等级徽章、
+ * --amber-*（「第三方」等警示徽标）、--quota-medium-color、--viz-*（数据可视化）。
  */
 
 // CloudProxyz colour system — Graphical "Felt" structure in a clean charcoal/graphite palette.
@@ -118,6 +130,9 @@
   --primary-hover: var(--accent-fill-hover);
   --primary-active: var(--graphite-8);
   --primary-contrast: var(--accent-contrast);
+  // Solid primary fills (buttons, checked controls) used by upstream components.
+  --primary-solid: var(--primary-color);
+  --primary-solid-hover: var(--primary-hover);
   --focus-ring: var(--graphite-10);
   --focus-ring-color: var(--focus-ring);
   --chart-fill: color-mix(in oklab, var(--graphite-10) 14%, transparent);

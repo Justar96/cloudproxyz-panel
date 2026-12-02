@@ -4,10 +4,6 @@ import type { Config } from '../src/types';
 
 const retiredEndpoints = [
   ['code0', 'https://code0.ai'],
-  ['lmuAI', 'https://api.lmuai.com'],
-  ['infistar', 'https://coneverse.com'],
-  ['infistar', 'https://infistar.ai'],
-  ['claudeApi', 'https://gw.apito.ai'],
   ['claudeApi', 'https://gw.claudeapi.com'],
   ['apikeyFun', 'https://api.apikey.fan'],
   ['apikeyFun', 'https://slb.apikey.fan'],

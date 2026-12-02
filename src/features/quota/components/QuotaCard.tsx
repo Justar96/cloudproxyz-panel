@@ -1,3 +1,5 @@
+import { QuotaErrorMessage } from '@/features/quota/components/QuotaErrorMessage';
+import { ProviderArtwork } from '@/components/common/ProviderArtwork';
 /**
  * 额度卡：每个订阅凭证一张独立卡片。
  *
@@ -14,8 +16,8 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { IconChevronDown, IconRefreshCw } from '@/components/ui/icons';
 import type { ClaudeQuotaState, CodexQuotaState, ResolvedTheme } from '@/types';
-import { resolveQuotaErrorMessage } from '@/utils/quota';
 import { getQuotaDisplayName } from '@/utils/quota/identity';
+import { resolveQuotaErrorMessage } from '@/utils/quota';
 import { getAuthFileIcon, getTypeLabel } from '@/features/authFiles/constants';
 import { bindQuotaClasses } from '../types';
 import { getQuotaProviderIcon } from '../providerIcons';
@@ -144,11 +146,9 @@ export function QuotaCard(props: QuotaCardProps) {
       <header className={styles.head}>
         <div className={styles.identity}>
           <span className={styles.iconWrap} title={typeLabel}>
-            {iconSrc ? (
-              <img src={iconSrc} alt="" className={styles.icon} />
-            ) : (
+            <ProviderArtwork provider={providerType} src={iconSrc} className={styles.icon}>
               <span className={styles.iconFallback}>{typeLabel.slice(0, 1).toUpperCase()}</span>
-            )}
+            </ProviderArtwork>
           </span>
           <span className={styles.identityText}>
             <span className={styles.fileName} title={displayName}>
@@ -223,7 +223,7 @@ export function QuotaCard(props: QuotaCardProps) {
                 <p className={styles.errorText}>
                   {staleError
                     ? t('claude_quota.stale_snapshot', { time: staleSince })
-                    : t(`${adapter.i18nPrefix}.load_failed`, { message: errorMessage })}
+                    : quota && <QuotaErrorMessage quota={quota} i18nPrefix={adapter.i18nPrefix} />}
                 </p>
                 {staleError && <p className={styles.errorDetail}>{errorMessage}</p>}
                 <Button

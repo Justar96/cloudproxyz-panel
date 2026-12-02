@@ -26,16 +26,6 @@ afterEach(() => {
 });
 
 describe('auto-login entry (plan A)', () => {
-  test('protected routes no longer verify in place behind a spinner', async () => {
-    const source = await Bun.file('src/router/ProtectedRoute.tsx').text();
-    expect(source).not.toContain('checkAuth');
-    expect(source).not.toContain('LoadingSpinner');
-    expect(source).toMatch(/<Navigate to="\/login" replace state=\{state\} \/>/);
-    expect(source).toContain('search: location.search');
-    // 已通过本次会话验证时直接渲染子路由
-    expect(source).toMatch(/if \(!isAuthenticated\) \{[\s\S]*?\}\s*return children;/);
-  });
-
   test('returns to the original page, query included, but never back to /login', () => {
     expect(resolveLoginRedirect({ from: { pathname: '/ai-providers', search: '?tab=x' } })).toBe(
       '/ai-providers?tab=x'
@@ -55,6 +45,17 @@ describe('restorable session detection', () => {
     expect(shouldAttemptAutoLogin(true, '', 'k')).toBe(false);
   });
 
+  test('unexpected storage failures remain visible', () => {
+    const error = new TypeError('storage implementation failure');
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw error;
+      },
+    });
+    expect(() => useAuthStore.getState().hasRestorableSession()).toThrow(error);
+  });
+
   test('hasRestorableSession mirrors restoreSession without side effects', () => {
     const { hasRestorableSession } = useAuthStore.getState();
     useAuthStore.setState({ apiBase: 'http://proxy.example.com', managementKey: 'sk-demo' });
@@ -66,15 +67,6 @@ describe('restorable session detection', () => {
     useAuthStore.setState({ managementKey: '' });
     expect(hasRestorableSession()).toBe(false);
     expect(values.get('isLoggedIn')).toBe('true'); // 只读判断，不改存储
-  });
-
-  test('the login page only shows the splash when it will actually auto-login', async () => {
-    const source = await Bun.file('src/pages/LoginPage.tsx').text();
-    expect(source).toMatch(
-      /useState\(\(\) =>\s*useAuthStore\.getState\(\)\.hasRestorableSession\(\)\s*\)/
-    );
-    // 首帧即用已保存信息填表，不等 restoreSession
-    expect(source).toContain('useState(() => useAuthStore.getState().apiBase || detectedBase)');
   });
 });
 

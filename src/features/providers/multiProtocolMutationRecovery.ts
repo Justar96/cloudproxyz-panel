@@ -1,3 +1,5 @@
+import { guardConfigConnection } from '@/services/api/configValue';
+
 export class MultiProtocolPartialMutationError extends Error {
   readonly cause: unknown;
 
@@ -15,12 +17,14 @@ export const isMultiProtocolPartialMutationError = (
 ): error is MultiProtocolPartialMutationError => error instanceof MultiProtocolPartialMutationError;
 
 export async function runMultiProtocolMutationWithRecovery<T>(
-  action: () => Promise<T>,
+  action: (assertConnection: () => void) => Promise<T>,
   refresh: () => Promise<unknown>
 ): Promise<T> {
+  const assertConnection = guardConfigConnection();
   try {
-    return await action();
+    return await action(assertConnection);
   } catch (error: unknown) {
+    assertConnection();
     try {
       await refresh();
     } catch {

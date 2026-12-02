@@ -6,13 +6,13 @@ import styles from './QuotaHeader.module.scss';
 export type QuotaHeaderProps = {
   refreshing: boolean;
   disableControls: boolean;
-  onRefreshAll: () => void;
+  onRefreshPage: () => void;
 };
 
 /**
  * 额度页头部：h1 + 一句说明 + 「刷新全部」主按钮。计数与健康状态在下方的概览条里。
  */
-export function QuotaHeader({ refreshing, disableControls, onRefreshAll }: QuotaHeaderProps) {
+export function QuotaHeader({ refreshing, disableControls, onRefreshPage }: QuotaHeaderProps) {
   const { t } = useTranslation();
 
   return (
@@ -22,13 +22,13 @@ export function QuotaHeader({ refreshing, disableControls, onRefreshAll }: Quota
         <p className="page-subtitle">{t('quota_management.subtitle')}</p>
       </div>
       <div className="page-actions">
-        <Button onClick={onRefreshAll} disabled={disableControls || refreshing}>
+        <Button onClick={onRefreshPage} disabled={disableControls || refreshing}>
           <IconRefreshCw
             size={16}
             aria-hidden="true"
             className={refreshing ? styles.spinning : undefined}
           />
-          {t('quota_management.refresh_all_credentials')}
+          {t('quota_management.refresh_page_quotas')}
         </Button>
       </div>
     </header>

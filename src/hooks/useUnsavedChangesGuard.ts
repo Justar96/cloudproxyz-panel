@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { useBlocker, useLocation, type BlockerFunction } from 'react-router-dom';
-import { useNotificationStore } from '@/stores';
+import { NavigationType, useBlocker, useLocation, type BlockerFunction, type Location } from 'react-router-dom';
+import { useNotificationStore } from '@/stores/useNotificationStore';
 
 type ConfirmationVariant = 'danger' | 'primary' | 'secondary';
 
@@ -18,6 +18,34 @@ export type UseUnsavedChangesGuardOptions = {
   dialog: UnsavedChangesDialog;
 };
 
+export function guardDocumentExit(
+  target: EventTarget,
+  enabled: boolean,
+  shouldBlock: UseUnsavedChangesGuardOptions['shouldBlock'],
+  currentLocation: Location
+) {
+  if (!enabled) return;
+  // A document exit leaves every app route, even when reloading the same URL.
+  // An empty pathname represents no in-app destination for route-aware predicates.
+  const dirty =
+    typeof shouldBlock === 'function'
+      ? shouldBlock({
+          currentLocation,
+          nextLocation: { pathname: '', search: '', hash: '', state: null, key: '' },
+          historyAction: NavigationType.Pop,
+        })
+      : shouldBlock;
+  if (!dirty) return;
+
+  const confirmExit = (event: Event) => {
+    event.preventDefault();
+    // Legacy browsers also require a non-empty returnValue on BeforeUnloadEvent.
+    (event as BeforeUnloadEvent).returnValue = '1';
+  };
+  target.addEventListener('beforeunload', confirmExit);
+  return () => target.removeEventListener('beforeunload', confirmExit);
+}
+
 export function useUnsavedChangesGuard(options: UseUnsavedChangesGuardOptions) {
   const { enabled = true, shouldBlock, dialog } = options;
   const { showConfirmation } = useNotificationStore();
@@ -25,6 +53,11 @@ export function useUnsavedChangesGuard(options: UseUnsavedChangesGuardOptions) {
   const allowNextNavigationUntilRef = useRef(0);
   const allowNextNavigationKeyRef = useRef('');
   const location = useLocation();
+
+  useEffect(
+    () => guardDocumentExit(window, enabled, shouldBlock, location),
+    [enabled, shouldBlock, location]
+  );
 
   const allowNextNavigation = useCallback(() => {
     // Allow one programmatic navigation after successful save.

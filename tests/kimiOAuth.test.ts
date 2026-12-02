@@ -2,6 +2,7 @@ import { describe, expect, spyOn, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { apiClient } from '@/services/api/client';
 import { oauthApi } from '@/services/api/oauth';
+import en from '@/i18n/locales/en.json';
 import { createOAuthAttempts } from '@/features/oauth/oauthAttempts';
 
 describe('Kimi regional login', () => {

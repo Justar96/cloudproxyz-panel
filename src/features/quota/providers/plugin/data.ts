@@ -8,7 +8,7 @@ import {
   type PluginQuotaData,
 } from '@/services/api/pluginQuota';
 import { normalizeAuthIndex } from '@/utils/authIndex';
-import { isDisabledAuthFile, isPluginQuotaFile } from '@/utils/quota';
+import { isDisabledAuthFile, isPluginQuotaFile, selectedQuotaPluginId } from '@/utils/quota';
 import type { QuotaProviderData } from '../types';
 
 export const fetchPluginQuota = async (
@@ -19,7 +19,7 @@ export const fetchPluginQuota = async (
   if (!authIndex) throw new Error(t('plugin_quota.missing_auth_index'));
   // New v8 credentials carry the host's authoritative selection, including multi-provider
   // plugins and healthy alternatives. Do not re-resolve it against a stale plugin list.
-  const pluginId = String(file.quotaPluginId ?? file['quota_plugin_id'] ?? '').trim();
+  const pluginId = selectedQuotaPluginId(file) ?? '';
   const provider = String(file.quotaProvider ?? file['quota_provider'] ?? '').trim();
   try {
     return await pluginQuotaApi.fetch(authIndex, { pluginId, provider });
