@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { IconPencil } from '@/components/ui/icons';
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import { ProviderStatusBar } from '@/components/providers/ProviderStatusBar';
+import { RequestMeter } from '@/components/providers/RequestMeter';
 import type { ResourceUsage } from '../resourceView';
 import styles from './ResourceCard.module.scss';
 import statusBarStyles from './providerStatusBar.module.scss';
@@ -97,7 +98,6 @@ export function ConnectionCard({
   ]
     .filter(Boolean)
     .join(' ');
-  const hasTraffic = usage ? usage.success + usage.failure > 0 : false;
   const editLabel = t('providersPage.connections.edit');
 
   return (
@@ -148,17 +148,7 @@ export function ConnectionCard({
 
         {usage ? (
           <div className={`${styles.health} ${styles.cardControl}`}>
-            <div className={styles.healthHead}>
-              <span className={styles.healthLabel}>{t('providersPage.card.requests')}</span>
-              <span className={styles.healthCounts}>
-                <span className={hasTraffic ? styles.countOk : undefined}>
-                  {t('stats.success')} {usage.success}
-                </span>
-                <span className={usage.failure > 0 ? styles.countFail : undefined}>
-                  {t('stats.failure')} {usage.failure}
-                </span>
-              </span>
-            </div>
+            <RequestMeter success={usage.success} failure={usage.failure} />
             <ProviderStatusBar statusData={usage.statusData} styles={statusBarStyles} />
           </div>
         ) : null}

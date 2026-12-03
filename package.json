@@ -25,6 +25,8 @@
     "@noble/hashes": "^2.4.0",
     "@uiw/react-codemirror": "^4.25.12",
     "axios": "1.20.0",
+    "d3-scale": "^4.0.3",
+    "d3-shape": "^3.2.1",
     "i18next": "^26.5.4",
     "motion": "^12.43.0",
     "react": "^19.3.1",
@@ -36,6 +38,8 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@types/d3-scale": "^4.0.9",
+    "@types/d3-shape": "^3.2.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",

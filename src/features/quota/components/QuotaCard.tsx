@@ -16,7 +16,8 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { IconChevronDown, IconRefreshCw } from '@/components/ui/icons';
 import type { ClaudeQuotaState, CodexQuotaState, ResolvedTheme } from '@/types';
-import { getQuotaDisplayName } from '@/utils/quota/identity';
+import { getQuotaCacheKey, getQuotaDisplayName } from '@/utils/quota/identity';
+import { QuotaForecast } from '../forecast/QuotaForecast';
 import { resolveQuotaErrorMessage } from '@/utils/quota';
 import { getAuthFileIcon, getTypeLabel } from '@/features/authFiles/constants';
 import { bindQuotaClasses } from '../types';
@@ -241,6 +242,13 @@ export function QuotaCard(props: QuotaCardProps) {
                 quota={staleError ? ({ ...quota, stale: false } as QuotaCardState) : quota}
                 classes={quotaClasses}
                 afterPlan={codexAfterPlan}
+              />
+            )}
+            {status === 'success' && quota && !glance && (
+              <QuotaForecast
+                provider={entry.type}
+                accountKey={getQuotaCacheKey(file)}
+                quota={quota}
               />
             )}
             {entry.type === 'claude' && status === 'success' && !glance && (

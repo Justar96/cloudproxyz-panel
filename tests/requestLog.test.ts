@@ -18,6 +18,7 @@ import {
   requestLogFacets,
   requestRecordsToCsv,
   summarizeRequestRecords,
+  bucketRequestRecords,
 } from '../src/features/requests/logic';
 import { RequestsPage } from '../src/features/requests/RequestsPage';
 import { RequestTable } from '../src/features/requests/components/RequestTable';
@@ -250,6 +251,51 @@ describe('request log logic', () => {
     expect(summarizeRequestRecords([]).successRate).toBeNull();
   });
 
+  test('reports the 95th percentile latency over timed requests only', () => {
+    const timed = Array.from({ length: 20 }, (_, index) =>
+      record({ id: `t${index}`, latencyMs: (index + 1) * 100 })
+    );
+    // Nearest rank: the 19th of 20 sorted latencies; an untimed record does not count.
+    expect(
+      summarizeRequestRecords([...timed, record({ id: 'z', latencyMs: 0 })]).latencyP95Ms
+    ).toBe(1900);
+    expect(summarizeRequestRecords([record({ latencyMs: 0 })]).latencyP95Ms).toBeNull();
+    expect(summarizeRequestRecords([]).latencyP95Ms).toBeNull();
+  });
+
+  test('buckets requests on the local clock and keeps empty buckets', () => {
+    const base = new Date(2026, 10, 5, 8, 0, 0).getTime();
+    const minute = 60_000;
+    const { bucketMs, buckets } = bucketRequestRecords([
+      record({ id: 'x', timestamp: base + 2 * minute }),
+      record({ id: 'y', timestamp: base + 3 * minute, failed: true }),
+      record({ id: 'z', timestamp: base + 10 * minute + 30_000 }),
+    ]);
+    expect(bucketMs).toBe(minute);
+    expect(buckets[0]).toEqual({ startMs: base + 2 * minute, success: 1, failed: 0 });
+    expect(buckets[1]).toEqual({ startMs: base + 3 * minute, success: 0, failed: 1 });
+    expect(buckets).toHaveLength(9);
+    expect(buckets.slice(2, 8).every((bucket) => bucket.success + bucket.failed === 0)).toBe(true);
+    expect(buckets[8].success).toBe(1);
+  });
+
+  test('widens buckets so a long span stays under the cap', () => {
+    const base = new Date(2026, 10, 5, 0, 0, 0).getTime();
+    const hour = 3_600_000;
+    const { bucketMs, buckets } = bucketRequestRecords(
+      [
+        record({ id: 'x', timestamp: base + 7 * 60_000 }),
+        record({ id: 'y', timestamp: base + 26 * hour }),
+      ],
+      60
+    );
+    expect(bucketMs).toBe(30 * 60_000);
+    expect(buckets.length).toBeLessThan(60);
+    expect(buckets[0].startMs).toBe(base);
+    expect(buckets.reduce((sum, bucket) => sum + bucket.success, 0)).toBe(2);
+    expect(bucketRequestRecords([]).buckets).toEqual([]);
+  });
+
   test('names keys saved on the API Keys page and falls back to the masked key', () => {
     const names = { [a.clientKeyId]: 'Laptop' };
     expect(clientKeyDisplayName(a, names)).toBe('Laptop');
@@ -312,7 +358,7 @@ describe('requests page', () => {
     expect(html).toContain('No requests recorded yet');
   });
 
-  test('lists records with masked keys, tokens and cache columns', async () => {
+  test('lists records with masked keys, tags, tokens and cache use', async () => {
     await i18n.changeLanguage('en');
     const html = renderToStaticMarkup(
       createElement(RequestTable, {
@@ -327,9 +373,12 @@ describe('requests page', () => {
     expect(html).toContain('claude-sonnet-4-5');
     expect(html).toContain('sk******90');
     expect(html).toContain('sk******gh');
-    expect(html).toContain('Cache read');
-    expect(html).toContain('1,200');
+    expect(html).toContain('1,200 in · 300 out');
+    expect(html).toContain('Cache 800 read · 150 write');
+    expect(html).toContain('>Stream<');
+    expect(html).toContain('data-tone="success"');
     expect(html).toContain('1.53 s');
+    expect(html).toContain('TTFT 420 ms');
     expect(html).toContain('View details for claude-sonnet-4-5');
     expect(html).toContain('Showing 1 of 3');
     expect(html).toContain('Show more');

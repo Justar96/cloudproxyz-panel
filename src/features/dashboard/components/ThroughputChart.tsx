@@ -1,13 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AreaChart, type AreaSeries } from '@/components/charts/AreaChart';
 import { Collapsible } from '@/components/ui/Collapsible';
 import { formatPercent } from '@/utils/format';
+import type { RecentRequestBucket } from '@/utils/recentRequests';
 import { TRAFFIC_BUCKET_MINUTES, type TrafficWindow } from '../types';
-import { axisMax } from '../utils';
 import styles from './ThroughputChart.module.scss';
-
-/** 纵轴刻度条数（含 0），即 TICK_COUNT - 1 个间隔 */
-const TICK_COUNT = 5;
 
 /**
  * 桶时间标签。后端返回的是服务器本地时间字符串（"15:04-15:14"），
@@ -31,28 +29,26 @@ interface ThroughputChartProps {
 
 export function ThroughputChart({ traffic }: ThroughputChartProps) {
   const { t } = useTranslation();
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const { buckets, totalSuccess, totalFailure, total } = traffic;
 
-  const { buckets, totalSuccess, totalFailure, total, peakIndex, peakTotal } = traffic;
-  const scaleMax = useMemo(() => axisMax(peakTotal, TICK_COUNT - 1), [peakTotal]);
-
-  const ticks = useMemo(
-    () =>
-      Array.from({ length: TICK_COUNT }, (_, index) => {
-        const ratio = 1 - index / (TICK_COUNT - 1);
-        return { ratio, value: Math.round(scaleMax * ratio) };
-      }),
-    [scaleMax]
+  /* 成功为中性石墨主序列，只有失败使用状态色 */
+  const series = useMemo<AreaSeries<RecentRequestBucket>[]>(
+    () => [
+      {
+        key: 'success',
+        label: t('stats.success'),
+        color: 'var(--viz-neutral)',
+        value: (bucket) => bucket.success,
+      },
+      {
+        key: 'failed',
+        label: t('stats.failure'),
+        color: 'var(--viz-failure)',
+        value: (bucket) => bucket.failed,
+      },
+    ],
+    [t]
   );
-
-  const xAxisTicks = useMemo(() => {
-    if (buckets.length === 0) return [];
-    const positions = [0, Math.floor((buckets.length - 1) / 2), buckets.length - 1];
-    return Array.from(new Set(positions)).map((index) => ({
-      index,
-      label: bucketStartLabel(buckets[index]?.time, index, buckets.length),
-    }));
-  }, [buckets]);
 
   const summary = t('dashboard.traffic_chart_summary', {
     total,
@@ -60,9 +56,6 @@ export function ThroughputChart({ traffic }: ThroughputChartProps) {
     failed: totalFailure,
     minutes: traffic.windowMinutes,
   });
-
-  const activeBucket = activeIndex === null ? null : buckets[activeIndex];
-  const activeTotal = activeBucket ? activeBucket.success + activeBucket.failed : 0;
 
   /* 无桶或窗口内零请求：只给一个干净的空状态，不画坐标轴和占位线 */
   if (buckets.length === 0 || total === 0) {
@@ -76,7 +69,7 @@ export function ThroughputChart({ traffic }: ThroughputChartProps) {
 
   return (
     <figure className={styles.chart}>
-      {/* 成功为中性石墨主序列，只有失败使用状态色；图例常驻并直接带上数值 */}
+      {/* 图例常驻并直接带上数值 */}
       <figcaption className={styles.legend}>
         <span className={styles.legendItem}>
           <span className={`${styles.legendSwatch} ${styles.swatchSuccess}`} aria-hidden="true" />
@@ -90,135 +83,20 @@ export function ThroughputChart({ traffic }: ThroughputChartProps) {
         </span>
       </figcaption>
 
-      <div className={styles.plot}>
-        <div className={styles.yAxis} aria-hidden="true">
-          {ticks.map((tick) => (
-            <span
-              key={tick.ratio}
-              className={styles.yTick}
-              style={{ top: `${(1 - tick.ratio) * 100}%` }}
-            >
-              {tick.value.toLocaleString()}
-            </span>
-          ))}
-        </div>
-
-        <div className={styles.canvas}>
-          <div className={styles.gridlines} aria-hidden="true">
-            {ticks.map((tick) => (
-              <span
-                key={tick.ratio}
-                className={styles.gridline}
-                style={{ top: `${(1 - tick.ratio) * 100}%` }}
-              />
-            ))}
-          </div>
-
-          <div
-            className={styles.columns}
-            role="img"
-            aria-label={summary}
-            onMouseLeave={() => setActiveIndex(null)}
-          >
-            {buckets.map((bucket, index) => {
-              const bucketTotal = bucket.success + bucket.failed;
-              const successHeight = (bucket.success / scaleMax) * 100;
-              const failureHeight = (bucket.failed / scaleMax) * 100;
-              const hasBoth = bucket.success > 0 && bucket.failed > 0;
-
-              return (
-                <div
-                  key={bucket.time ?? index}
-                  className={`${styles.column} ${activeIndex === index ? styles.columnActive : ''}`}
-                  onMouseEnter={() => setActiveIndex(index)}
-                  onClick={() => setActiveIndex((current) => (current === index ? null : index))}
-                >
-                  {/* 峰值直标放在柱体容器之外，按柱高定位 */}
-                  {index === peakIndex && peakTotal > 0 && (
-                    <span
-                      className={styles.peakLabel}
-                      style={{ bottom: `${Math.min(100, (bucketTotal / scaleMax) * 100)}%` }}
-                    >
-                      {peakTotal.toLocaleString()}
-                    </span>
-                  )}
-                  <div className={styles.stack}>
-                    {bucket.failed > 0 && (
-                      <span
-                        className={`${styles.segment} ${styles.segmentFailure} ${
-                          hasBoth ? styles.segmentGap : ''
-                        }`}
-                        style={{ height: `${failureHeight}%` }}
-                      />
-                    )}
-                    {bucket.success > 0 && (
-                      <span
-                        className={`${styles.segment} ${styles.segmentSuccess} ${
-                          bucket.failed > 0 ? styles.segmentSquareTop : ''
-                        }`}
-                        style={{ height: `${successHeight}%` }}
-                      />
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {activeBucket && (
-            <div
-              className={styles.tooltip}
-              style={{
-                left: `${((activeIndex! + 0.5) / buckets.length) * 100}%`,
-                transform:
-                  activeIndex! < buckets.length * 0.15
-                    ? 'translateX(-12%)'
-                    : activeIndex! > buckets.length * 0.85
-                      ? 'translateX(-88%)'
-                      : 'translateX(-50%)',
-              }}
-              role="status"
-            >
-              <span className={styles.tooltipTime}>
-                {bucketRangeLabel(activeBucket.time, activeIndex!, buckets.length)}
-              </span>
-              <span className={styles.tooltipRow}>
-                <span
-                  className={`${styles.legendSwatch} ${styles.swatchSuccess}`}
-                  aria-hidden="true"
-                />
-                {t('stats.success')}
-                <b>{activeBucket.success.toLocaleString()}</b>
-              </span>
-              <span className={styles.tooltipRow}>
-                <span
-                  className={`${styles.legendSwatch} ${styles.swatchFailure}`}
-                  aria-hidden="true"
-                />
-                {t('stats.failure')}
-                <b>{activeBucket.failed.toLocaleString()}</b>
-              </span>
-              <span className={styles.tooltipRate}>
-                {activeTotal > 0
-                  ? formatPercent((activeBucket.success / activeTotal) * 100)
-                  : t('status_bar.no_requests')}
-              </span>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className={styles.xAxis} aria-hidden="true">
-        {xAxisTicks.map((tick) => (
-          <span
-            key={tick.index}
-            className={styles.xTick}
-            style={{ left: `${((tick.index + 0.5) / buckets.length) * 100}%` }}
-          >
-            {tick.label}
-          </span>
-        ))}
-      </div>
+      <AreaChart
+        data={buckets}
+        series={series}
+        ariaLabel={summary}
+        height={232}
+        xLabel={(bucket, index) => bucketStartLabel(bucket.time, index, buckets.length)}
+        tooltipTitle={(bucket, index) => bucketRangeLabel(bucket.time, index, buckets.length)}
+        tooltipFooter={(bucket) => {
+          const bucketTotal = bucket.success + bucket.failed;
+          return bucketTotal > 0
+            ? `${t('dashboard.success_rate')} ${formatPercent((bucket.success / bucketTotal) * 100)}`
+            : t('status_bar.no_requests');
+        }}
+      />
 
       <Collapsible className={styles.tableToggle} label={t('dashboard.traffic_table')}>
         <table className={styles.table}>

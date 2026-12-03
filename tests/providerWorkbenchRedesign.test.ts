@@ -24,6 +24,7 @@ import {
   selectVisibleResources,
 } from '@/features/providers/resourceView';
 import type { ProviderGroup, ProviderResource } from '@/features/providers/types';
+import { formatPercent } from '@/utils/format';
 
 const i18n = createInstance();
 await i18n.init({ lng: 'en', resources: { en: { translation: en } } });
@@ -134,6 +135,26 @@ describe('resource card', () => {
       expect(html).toContain(`aria-label="${en.providersPage.actions[action]}"`);
     }
     expect(html).not.toContain(en.providersPage.status.disabled);
+  });
+
+  test('request health reads as a meter and zero counts stay off the card', () => {
+    const bare = claudeToResource({ apiKey: 'sk-ant-fixture' }, 0);
+    const html = render(
+      createElement(ResourceCard, {
+        resource: bare,
+        selected: false,
+        disableMutations: false,
+        usage: { ...resolveResourceUsage(bare, emptyUsage)!, success: 18, failure: 2 },
+        onView: () => {},
+        onEdit: () => {},
+        onDelete: () => {},
+        onToggleDisabled: () => {},
+      })
+    );
+    expect(html).toContain(en.auth_files.card_success_rate.replace('{{rate}}', formatPercent(90)));
+    expect(html).toContain('>20<');
+    expect(html).not.toContain(en.providersPage.table.metrics.headers);
+    expect(html).not.toContain(en.providersPage.table.metrics.models);
   });
 
   test('disabled resources show their state and mutations lock while busy', () => {

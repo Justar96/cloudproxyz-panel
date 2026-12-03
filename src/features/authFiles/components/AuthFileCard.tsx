@@ -13,6 +13,7 @@ import {
   IconTrash2,
 } from '@/components/ui/icons';
 import { ProviderStatusBar } from '@/components/providers/ProviderStatusBar';
+import { RequestMeter } from '@/components/providers/RequestMeter';
 import type { AuthFileItem } from '@/types';
 import { statusBarDataFromRecentRequests } from '@/utils/recentRequests';
 import { EXPIRY_DATE_TIME_FORMAT, formatDateTimeValue, formatFileSize } from '@/utils/format';
@@ -238,23 +239,7 @@ export function AuthFileCard(props: AuthFileCardProps) {
       />
 
       <div className={styles.health}>
-        <div className={styles.healthHead}>
-          <span className={styles.healthLabel}>{t('auth_files.card_requests')}</span>
-          <span className={styles.healthCounts}>
-            <span
-              className={`${styles.countOk} ${successCount > 0 ? styles.countLive : ''}`}
-              title={t('stats.success')}
-            >
-              {t('stats.success')} {successCount}
-            </span>
-            <span
-              className={`${styles.countFail} ${failureCount > 0 ? styles.countLive : ''}`}
-              title={t('stats.failure')}
-            >
-              {t('stats.failure')} {failureCount}
-            </span>
-          </span>
-        </div>
+        <RequestMeter success={successCount} failure={failureCount} />
         <ProviderStatusBar statusData={statusData} styles={styles} />
       </div>
 

@@ -1,4 +1,4 @@
-// Requests: a summary strip over one panel holding filters and a dense request table.
+// Requests: an overview strip and a chart over one panel holding filters and a dense table.
 
 .page {
   display: flex;
@@ -54,33 +54,117 @@
   }
 }
 
-.summary {
+.overview {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.2fr);
   gap: 4px;
   padding: 4px;
   border-radius: var(--radius-xl);
   background: var(--bg-primary);
+
+  @media (max-width: 1100px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (max-width: 640px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
-.summaryCell {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.overviewCell {
   min-width: 0;
   padding: 12px 14px;
 }
 
-.summaryValue {
-  font-size: 20px;
-  line-height: 28px;
+// Secondary figures: label over value, two by two beside the meters.
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  margin: 0;
+  padding: 12px 14px;
+
+  @media (max-width: 1100px) {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  @media (max-width: 640px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  dt {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--text-secondary);
+  }
+
+  dd {
+    margin: 0;
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* ---------- Chart ---------- */
+
+.chartPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px;
+  border-radius: var(--radius-xl);
+  background: var(--bg-primary);
+}
+
+.chartHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.chartTitle {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
   font-weight: 600;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.legend {
+  display: inline-flex;
+  gap: 12px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-secondary);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legendSwatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
 }
 
 .panel {
@@ -190,7 +274,101 @@
 }
 
 .modelCell {
-  max-width: 240px;
+  max-width: 280px;
+}
+
+.colTime {
+  width: 92px;
+}
+
+.colStatus {
+  width: 76px;
+}
+
+.colKey {
+  width: 140px;
+}
+
+.colCredential {
+  width: 180px;
+}
+
+.colTokens {
+  width: 150px;
+}
+
+.colLatency {
+  width: 96px;
+}
+
+// Status as a tag: a tone dot then the HTTP code, so failure is never colour alone.
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 8px 1px 6px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+
+  &[data-tone='danger'] {
+    background: var(--failure-badge-bg);
+    color: var(--failure-badge-text);
+  }
+}
+
+.statusDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--viz-neutral);
+
+  .status[data-tone='danger'] & {
+    background: var(--status-danger-solid);
+  }
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.tag {
+  padding: 0 6px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-color);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.keyCell {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.primaryNum,
+.secondaryNum {
+  display: block;
+}
+
+.secondaryNum {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-secondary);
 }
 
 .primary,

@@ -25,6 +25,9 @@ import {
 import { formatDuration, formatTokens } from './format';
 import { RequestDetailSheet } from './components/RequestDetailSheet';
 import { RequestTable } from './components/RequestTable';
+import { RequestsChart } from './components/RequestsChart';
+import { RequestMeter } from '@/components/providers/RequestMeter';
+import { ContextMeter } from '@/components/ui/ContextMeter';
 import styles from './RequestsPage.module.scss';
 
 const PAGE_SIZE = 100;
@@ -100,14 +103,7 @@ export function RequestsPage() {
     });
   };
 
-  const summaryCells = [
-    { label: t('requests.summary_requests'), value: summary.requests.toLocaleString() },
-    {
-      label: t('requests.summary_success_rate'),
-      value: summary.successRate === null ? '—' : `${summary.successRate.toFixed(1)}%`,
-    },
-    { label: t('requests.summary_input'), value: formatTokens(summary.inputTokens) },
-    { label: t('requests.summary_output'), value: formatTokens(summary.outputTokens) },
+  const facts = [
     { label: t('requests.summary_cache_read'), value: formatTokens(summary.cacheReadTokens) },
     {
       label: t('requests.summary_cache_write'),
@@ -117,7 +113,12 @@ export function RequestsPage() {
       label: t('requests.summary_latency'),
       value: summary.averageLatencyMs === null ? '—' : formatDuration(summary.averageLatencyMs),
     },
+    {
+      label: t('requests.summary_latency_p95'),
+      value: summary.latencyP95Ms === null ? '—' : formatDuration(summary.latencyP95Ms),
+    },
   ];
+  const ioTokens = summary.inputTokens + summary.outputTokens;
 
   return (
     <div className={styles.page}>
@@ -166,14 +167,40 @@ export function RequestsPage() {
         </div>
       )}
 
-      <section className={styles.summary} aria-label={t('requests.summary_label')}>
-        {summaryCells.map((cell) => (
-          <div key={cell.label} className={styles.summaryCell}>
-            <span className="stat-label">{cell.label}</span>
-            <span className={styles.summaryValue}>{cell.value}</span>
-          </div>
-        ))}
+      <section className={styles.overview} aria-label={t('requests.summary_label')}>
+        <div className={styles.overviewCell}>
+          <RequestMeter success={summary.requests - summary.failed} failure={summary.failed} />
+        </div>
+        <div className={styles.overviewCell}>
+          <ContextMeter
+            variant="inline"
+            announce={false}
+            title={t('requests.summary_tokens')}
+            format={formatTokens}
+            caption={
+              summary.requests > 0
+                ? t('requests.tokens_per_request', {
+                    value: formatTokens(Math.round(ioTokens / summary.requests)),
+                  })
+                : undefined
+            }
+            kinds={[
+              { id: 'input', name: t('requests.col_input'), value: summary.inputTokens },
+              { id: 'output', name: t('requests.col_output'), value: summary.outputTokens },
+            ]}
+          />
+        </div>
+        <dl className={styles.facts}>
+          {facts.map((fact) => (
+            <div key={fact.label} className={styles.fact}>
+              <dt>{fact.label}</dt>
+              <dd>{fact.value}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
+
+      <RequestsChart records={filtered} />
 
       <section className={styles.panel}>
         <div className={styles.toolbar}>

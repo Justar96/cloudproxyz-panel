@@ -284,43 +284,6 @@
   gap: 8px;
 }
 
-.healthHead {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.healthLabel {
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
-  color: var(--text-secondary);
-}
-
-.healthCounts {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 12px;
-  font-size: 12px;
-  line-height: 16px;
-  font-variant-numeric: tabular-nums;
-}
-
-.countOk,
-.countFail {
-  color: var(--text-quaternary);
-}
-
-/* Colour only for live traffic: a count must exist before it lights up. */
-.countLive.countOk {
-  color: var(--status-success-text);
-}
-
-.countLive.countFail {
-  color: var(--status-danger-text);
-}
-
 /* ---------- ProviderStatusBar injected classes (contract names) ---------- */
 
 .statusBar {

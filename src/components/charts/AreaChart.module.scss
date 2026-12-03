@@ -1,0 +1,133 @@
+/*
+ * bklit's chart tokens, resolved against this theme on the chart's own root:
+ * grid and baseline are hairlines, labels are the quietest text ink, the crosshair is the
+ * secondary ink and the panel is the floating surface.
+ */
+.chart {
+  --chart-grid: var(--border-color);
+  --chart-baseline: var(--border-primary);
+  --chart-label: var(--text-quaternary);
+  --chart-crosshair: var(--text-secondary);
+  --chart-background: var(--bg-primary);
+
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  outline: none;
+  border-radius: var(--radius-md);
+  touch-action: pan-y;
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--focus-ring);
+  }
+}
+
+.svg {
+  display: block;
+  overflow: visible;
+}
+
+.gridLine {
+  stroke: var(--chart-grid);
+  stroke-width: 1;
+}
+
+.baseline {
+  stroke: var(--chart-baseline);
+  stroke-width: 1;
+}
+
+.yTick,
+.xTick {
+  fill: var(--chart-label);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 2px lines, round joins: bklit's series stroke */
+.line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.crosshairStop {
+  stop-color: var(--chart-crosshair);
+}
+
+.dotCore {
+  stroke: var(--chart-background);
+  stroke-width: 2;
+}
+
+.hit {
+  fill: transparent;
+  cursor: crosshair;
+}
+
+/* bklit's tooltip-box panel: rounded, hairline edge, soft layered shadow */
+.panel {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 160px;
+  padding: 8px 12px;
+  border-radius: var(--radius-lg);
+  background: var(--floating-surface);
+  box-shadow: var(--floating-shadow);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-secondary);
+  pointer-events: none;
+  white-space: nowrap;
+  animation: panel-in 150ms var(--ease-out-strong);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.panelTitle {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.panelRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  b {
+    margin-inline-start: auto;
+    padding-inline-start: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.panelSwatch {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.panelFooter {
+  margin-top: 2px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-color);
+  color: var(--text-quaternary);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+  }
+}

@@ -82,6 +82,8 @@ export interface RequestLogSummary {
   totalTokens: number;
   /** Mean latency in milliseconds, or null with no requests. */
   averageLatencyMs: number | null;
+  /** 95th percentile latency in milliseconds, or null with no timed requests. */
+  latencyP95Ms: number | null;
 }
 
 export function summarizeRequestRecords(records: readonly RequestLogRecord[]): RequestLogSummary {
@@ -96,8 +98,10 @@ export function summarizeRequestRecords(records: readonly RequestLogRecord[]): R
     cacheCreationTokens: 0,
     totalTokens: 0,
     averageLatencyMs: null,
+    latencyP95Ms: null,
   };
   let latency = 0;
+  const latencies: number[] = [];
   for (const record of records) {
     if (record.failed) summary.failed += 1;
     summary.inputTokens += record.tokens.input;
@@ -107,6 +111,12 @@ export function summarizeRequestRecords(records: readonly RequestLogRecord[]): R
     summary.cacheCreationTokens += record.tokens.cacheCreation;
     summary.totalTokens += record.tokens.total;
     latency += record.latencyMs;
+    if (record.latencyMs > 0) latencies.push(record.latencyMs);
+  }
+  if (latencies.length) {
+    latencies.sort((a, b) => a - b);
+    summary.latencyP95Ms =
+      latencies[Math.min(latencies.length - 1, Math.ceil(latencies.length * 0.95) - 1)];
   }
   if (records.length) {
     summary.successRate = ((records.length - summary.failed) / records.length) * 100;
@@ -215,4 +225,49 @@ export function requestRecordsToCsv(
       .join(',')
   );
   return [header.join(','), ...rows].join('\n');
+}
+
+export interface RequestBucket {
+  startMs: number;
+  success: number;
+  failed: number;
+}
+
+/** Bucket widths, smallest first: the first that keeps the span under the bucket cap wins. */
+const BUCKET_WIDTHS_MS = [1, 5, 15, 30, 60, 180, 360, 720, 1440].map((minutes) => minutes * 60_000);
+
+/**
+ * Requests per time bucket for the chart, oldest first, with empty buckets kept so the time
+ * axis is even. Buckets align to the reader's local clock (5-minute buckets start on :00, :05…).
+ */
+export function bucketRequestRecords(
+  records: readonly RequestLogRecord[],
+  maxBuckets = 60
+): { bucketMs: number; buckets: RequestBucket[] } {
+  if (!records.length) return { bucketMs: BUCKET_WIDTHS_MS[0], buckets: [] };
+  let min = Infinity;
+  let max = -Infinity;
+  for (const record of records) {
+    if (record.timestamp < min) min = record.timestamp;
+    if (record.timestamp > max) max = record.timestamp;
+  }
+  const span = max - min;
+  const day = BUCKET_WIDTHS_MS[BUCKET_WIDTHS_MS.length - 1];
+  const bucketMs =
+    BUCKET_WIDTHS_MS.find((width) => span / width < maxBuckets) ??
+    day * Math.ceil(span / (day * maxBuckets));
+  const offset = new Date(min).getTimezoneOffset() * 60_000;
+  const start = Math.floor((min - offset) / bucketMs) * bucketMs + offset;
+  const count = Math.floor((max - start) / bucketMs) + 1;
+  const buckets = Array.from({ length: count }, (_, index) => ({
+    startMs: start + index * bucketMs,
+    success: 0,
+    failed: 0,
+  }));
+  for (const record of records) {
+    const bucket = buckets[Math.floor((record.timestamp - start) / bucketMs)];
+    if (record.failed) bucket.failed += 1;
+    else bucket.success += 1;
+  }
+  return { bucketMs, buckets };
 }

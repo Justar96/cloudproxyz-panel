@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { IconCheck, IconX } from '@/components/ui/icons';
 import { InfoTip } from '@/components/ui/Tooltip';
 import { ProviderStatusBar } from '@/components/providers/ProviderStatusBar';
+import { RequestMeter } from '@/components/providers/RequestMeter';
 import { getProviderTotalStats, type ProviderRecentUsageMap } from '@/components/providers/utils';
 import type { OpenAIProviderConfig } from '@/types';
 import { maskApiKey } from '@/utils/format';
@@ -93,7 +94,9 @@ export function ResourceDetailView({ resource, usageByProvider }: ResourceDetail
           <div className={styles.heroLine}>
             <h3 className={styles.heroTitle}>{name}</h3>
             <InfoTip
-              content={t('providersPage.multiProtocol.detailHint', { provider: definition.displayName })}
+              content={t('providersPage.multiProtocol.detailHint', {
+                provider: definition.displayName,
+              })}
               label={name}
             />
             <StatePill disabled={resource.disabled} />
@@ -138,7 +141,6 @@ export function ResourceDetailView({ resource, usageByProvider }: ResourceDetail
     resource.brand === 'openaiCompatibility' ? (resource.raw as OpenAIProviderConfig) : null;
   const apiKeyEntries = openaiConfig?.apiKeyEntries ?? [];
   const title = resource.name ?? resource.identifier;
-  const hasTraffic = usage ? usage.success + usage.failure > 0 : false;
 
   return (
     <div className={styles.detail}>
@@ -153,17 +155,7 @@ export function ResourceDetailView({ resource, usageByProvider }: ResourceDetail
 
       {usage ? (
         <div className={styles.health}>
-          <div className={styles.healthHead}>
-            <span className={styles.healthLabel}>{t('providersPage.card.requests')}</span>
-            <span className={styles.healthCounts}>
-              <span className={hasTraffic ? styles.countOk : undefined}>
-                {t('stats.success')} {usage.success}
-              </span>
-              <span className={usage.failure > 0 ? styles.countFail : undefined}>
-                {t('stats.failure')} {usage.failure}
-              </span>
-            </span>
-          </div>
+          <RequestMeter success={usage.success} failure={usage.failure} />
           <ProviderStatusBar statusData={usage.statusData} styles={statusBarStyles} />
         </div>
       ) : null}

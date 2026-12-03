@@ -38,6 +38,7 @@ import {
 } from '@/components/ui/icons';
 import { BrandMark } from '@/components/common/BrandMark';
 import { useRequestLogCollector } from '@/features/requests/useRequestLogCollector';
+import { useQuotaReadingRecorder } from '@/features/quota/forecast/useQuotaReadingRecorder';
 import {
   useAuthStore,
   useConfigStore,
@@ -265,6 +266,7 @@ const THEME_OPTIONS: Array<{ key: Theme; labelKey: string; icon: ReactNode }> = 
 export function MainLayout() {
   const { t } = useTranslation();
   useRequestLogCollector();
+  useQuotaReadingRecorder();
   const { showNotification } = useNotificationStore();
   const location = useLocation();
 

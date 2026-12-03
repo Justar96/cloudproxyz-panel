@@ -3,7 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { IconEye, IconPencil, IconTrash2 } from '@/components/ui/icons';
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import { ProviderStatusBar } from '@/components/providers/ProviderStatusBar';
-import { getMultiProtocolBaseUrl, isMultiProtocolResource, type ResourceUsage } from '../resourceView';
+import { RequestMeter } from '@/components/providers/RequestMeter';
+import {
+  getMultiProtocolBaseUrl,
+  isMultiProtocolResource,
+  type ResourceUsage,
+} from '../resourceView';
 import type { ProviderResource } from '../types';
 import styles from './ResourceCard.module.scss';
 import statusBarStyles from './providerStatusBar.module.scss';
@@ -88,12 +93,16 @@ export function ResourceCard({
       </span>
     );
   }
-  const metric = (key: string, label: string, value: number) => (
-    <span key={key} className={`${styles.chip} ${value === 0 ? styles.chipZero : ''}`}>
-      <span className={styles.chipLabel}>{label}</span>
-      {value}
-    </span>
-  );
+  // Zero counts are the default, not information worth a chip.
+  const metric = (key: string, label: string, value: number) => {
+    if (value === 0) return;
+    chips.push(
+      <span key={key} className={styles.chip}>
+        <span className={styles.chipLabel}>{label}</span>
+        {value}
+      </span>
+    );
+  };
   const tag = (key: string, label: string) => (
     <span key={key} className={`${styles.chip} ${styles.chipTag}`}>
       {label}
@@ -104,13 +113,13 @@ export function ResourceCard({
       chips.push(tag(protocol, t(`providersPage.multiProtocol.protocols.${protocol}`)))
     );
   } else {
-    chips.push(metric('models', t('providersPage.table.metrics.models'), resource.modelCount));
+    metric('models', t('providersPage.table.metrics.models'), resource.modelCount);
     if (resource.brand === 'openaiCompatibility') {
-      chips.push(metric('keys', t('providersPage.table.metrics.keys'), resource.apiKeyEntryCount));
+      metric('keys', t('providersPage.table.metrics.keys'), resource.apiKeyEntryCount);
     }
-    chips.push(metric('headers', t('providersPage.table.metrics.headers'), resource.headerCount));
+    metric('headers', t('providersPage.table.metrics.headers'), resource.headerCount);
     if (resource.priority !== 0) {
-      chips.push(metric('priority', t('providersPage.toolbar.sort.priority'), resource.priority));
+      metric('priority', t('providersPage.toolbar.sort.priority'), resource.priority);
     }
     if ((resource.brand === 'codex' || resource.brand === 'xai') && resource.flags.websockets) {
       chips.push(tag('ws', t('providersPage.table.websocketsTag')));
@@ -133,7 +142,6 @@ export function ResourceCard({
     .join(' ');
   const cardStyle =
     enterDelayMs != null ? ({ '--card-delay': `${enterDelayMs}ms` } as CSSProperties) : undefined;
-  const hasTraffic = usage ? usage.success + usage.failure > 0 : false;
 
   return (
     <article className={cardClass} style={cardStyle} aria-labelledby={titleId}>
@@ -163,17 +171,7 @@ export function ResourceCard({
 
         {usage ? (
           <div className={styles.health}>
-            <div className={styles.healthHead}>
-              <span className={styles.healthLabel}>{t('providersPage.card.requests')}</span>
-              <span className={styles.healthCounts}>
-                <span className={hasTraffic ? styles.countOk : undefined}>
-                  {t('stats.success')} {usage.success}
-                </span>
-                <span className={usage.failure > 0 ? styles.countFail : undefined}>
-                  {t('stats.failure')} {usage.failure}
-                </span>
-              </span>
-            </div>
+            <RequestMeter success={usage.success} failure={usage.failure} />
             <ProviderStatusBar statusData={usage.statusData} styles={statusBarStyles} />
           </div>
         ) : null}
